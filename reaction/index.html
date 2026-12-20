@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>반응속도 챌린지</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@500;700;900&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#121315;--panel:#1b1d21;--line:#2c2f35;--ink:#f6f6f2;--dim:#9a9ea6;--red:#ff3b3b;--green:#2ee66b;--gold:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+button{font:inherit;cursor:pointer;border:0;min-height:48px;border-radius:14px;padding:0 22px;font-weight:700}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.px{font-family:"Press Start 2P",monospace}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:1ms!important}}
+</style>
+</head>
+<body>
+<style>
+#app{height:100%;max-width:560px;margin:0 auto;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{font-size:10px;letter-spacing:1px;color:var(--dim)}
+.tb{display:flex;gap:8px}
+.chip{min-height:40px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.07);color:var(--ink);font-size:13px;font-weight:700}
+h1{font:400 clamp(30px,8.2vw,42px)/1.05 "Black Han Sans",sans-serif;margin:10px 0 4px}
+.checker{height:12px;margin:8px 0 12px;border-radius:3px;background:conic-gradient(#f6f6f2 25%,#121315 0 50%,#f6f6f2 0 75%,#121315 0) 0 0/12px 12px}
+.hud{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.hud div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:9px 6px 10px;text-align:center}
+.hud small{display:block;font-size:12px;color:var(--dim);font-weight:700;margin-bottom:6px}
+.hud b{font:400 16px/1 "Press Start 2P",monospace}
+.hud b.gold{color:var(--gold)}
+</style>
+<div id="app">
+  <div class="top">
+    <span class="brand px">BRO GAMEZ · DAY 2</span>
+    <div class="tb"><button class="chip" id="fs" hidden>전체 화면</button><button class="chip" id="snd">소리 켬</button></div>
+  </div>
+  <h1>반응속도 챌린지</h1>
+  <div class="checker"></div>
+  <div class="hud">
+    <div><small>라운드</small><b id="rnd">1/5</b></div>
+    <div><small>최고 평균</small><b id="best" class="gold">-</b></div>
+  </div>
+
+<style>
+#stage{position:relative;flex:1;min-height:300px;margin-top:12px;border-radius:28px;background:radial-gradient(120% 90% at 50% 40%,#22252b,#141518);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;overflow:hidden;cursor:pointer;transition:background .08s}
+#stage.go{background:radial-gradient(120% 90% at 50% 40%,#1f6b3a,#0f2a18)}
+#stage.foul{background:radial-gradient(120% 90% at 50% 40%,#6b1f1f,#2a0f0f)}
+#stage[hidden]{display:none}
+.rig{display:flex;gap:clamp(12px,4vw,22px);padding:18px 22px;background:#0b0c0e;border-radius:26px;box-shadow:inset 0 0 0 2px #24272d,0 14px 30px rgba(0,0,0,.45);position:relative}
+.rig::before,.rig::after{content:"";position:absolute;top:-26px;width:10px;height:26px;background:#24272d;border-radius:3px}
+.rig::before{left:30%}.rig::after{right:30%}
+.lamp{width:clamp(60px,18vw,90px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 36% 32%,#3a3d44,#1a1c20 70%);box-shadow:inset 0 0 0 4px #24272d;transition:background .06s,box-shadow .06s,transform .12s}
+.lamp.on{background:radial-gradient(circle at 36% 32%,#ffb3b3,var(--red) 45%,#a30f0f);box-shadow:inset 0 0 0 4px #5a1010,0 0 34px rgba(255,59,59,.65);transform:scale(1.04)}
+.lamp.g{background:radial-gradient(circle at 36% 32%,#c9ffd9,var(--green) 45%,#0f8a3a);box-shadow:inset 0 0 0 4px #0f4a24,0 0 40px rgba(46,230,107,.75)}
+#big{font:400 clamp(28px,9.5vw,50px)/1 "Press Start 2P",monospace;min-height:1em;text-align:center}
+#big.pop{animation:pop .35s}
+@keyframes pop{0%{transform:scale(1.5)}100%{transform:scale(1)}}
+#hint{font-weight:700;color:var(--dim);text-align:center;min-height:1.5em;margin:0;padding:0 16px}
+#hint.blink{animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:.25}}
+</style>
+  <div id="stage" role="button" tabindex="0" aria-label="게임 화면, 초록불이 켜지면 탭">
+    <div class="rig" aria-hidden="true"><div class="lamp"></div><div class="lamp"></div><div class="lamp"></div></div>
+    <div id="big"></div>
+    <p id="hint" class="blink">화면을 탭해서 출발</p>
+  </div>
+
+<style>
+#result{flex:1;min-height:300px;margin-top:12px;border-radius:28px;background:linear-gradient(#1e2025,#141518);border:1px solid var(--line);padding:20px 16px;display:flex;flex-direction:column;align-items:center;overflow:auto}
+#result[hidden]{display:none}
+.rtag{font-size:9px;color:var(--dim);letter-spacing:1px}
+.avg{font:400 clamp(34px,11vw,48px)/1 "Press Start 2P",monospace;margin:14px 0 4px}
+.avg small{font-size:13px;color:var(--dim)}
+.sub{color:var(--dim);font-weight:700;font-size:13px;margin:0}
+.tier{font:400 clamp(26px,7.5vw,34px)/1.15 "Black Han Sans",sans-serif;color:var(--gold);margin:10px 0 0;min-height:1.15em}
+.badge{display:inline-block;margin-top:8px;padding:7px 12px;border-radius:999px;background:var(--gold);color:#1a1500;font:400 10px/1 "Press Start 2P",monospace;animation:pop2 .5s}
+@keyframes pop2{0%{transform:scale(.4)}70%{transform:scale(1.15)}100%{transform:scale(1)}}
+.table{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:3px;width:100%}
+.table li{display:flex;justify-content:space-between;gap:10px;padding:6px 12px;border-radius:10px;font-size:14px;color:var(--dim);transition:background .05s}
+.table li b{font-weight:700;color:var(--ink)}
+.table li span{font:400 10px/1.8 "Press Start 2P",monospace}
+.table li.hl{background:rgba(255,255,255,.1)}
+.table li.me{background:rgba(255,210,63,.16);color:var(--gold)}
+.table li.me b{color:var(--gold)}
+.btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px;width:100%}
+.go{background:linear-gradient(#ff6a6a,var(--red));color:#fff;font-weight:900;font-size:16px;box-shadow:0 4px 0 #8f1414}
+.go:active{transform:translateY(2px);box-shadow:0 2px 0 #8f1414}
+.ghost{background:rgba(255,255,255,.07);color:var(--ink);font-size:14px}
+#copied{font-size:13px;color:var(--dim);min-height:1.4em;margin:8px 0 0;text-align:center}
+.fine{font-size:11px;color:var(--dim);margin:10px 0 0;text-align:center}
+</style>
+  <div id="result" hidden aria-live="polite"></div>
+
+<style>
+.track{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:10px 10px 12px;position:relative}
+.lane{position:relative;height:30px;margin:0 6px 6px;border-bottom:3px dashed #3a3e46}
+.car{position:absolute;bottom:2px;left:0;width:44px;height:22px;transform:translateX(-50%);transition:left .55s cubic-bezier(.2,.9,.3,1)}
+.flag{position:absolute;right:-4px;bottom:0;width:18px;height:24px;background:conic-gradient(#f6f6f2 25%,#121315 0 50%,#f6f6f2 0 75%,#121315 0) 0 0/8px 8px;border-radius:2px}
+.slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.slot{background:#141518;border:1px solid var(--line);border-radius:10px;padding:6px 2px;text-align:center;font:400 10px/1.6 "Press Start 2P",monospace;color:#555a63}
+.slot.done{color:var(--ink);border-color:#4a4f58}
+.slot.now{border-color:var(--gold);color:var(--gold)}
+.slot.foul{color:var(--red)}
+</style>
+  <div class="track" aria-label="레이스 진행">
+    <div class="lane"><svg class="car" id="car" viewBox="0 0 22 11" shape-rendering="crispEdges" aria-hidden="true"><path fill="#ff3b3b" d="M6 2h8v1h-8zM4 3h13v1h-13zM2 4h18v3h-18z"/><path fill="#f6f6f2" d="M9 3h4v1h-4zM18 5h2v1h-2z"/><path fill="#0b0c0e" d="M3 7h5v3h-5zM14 7h5v3h-5z"/><path fill="#6b6f77" d="M4 8h3v1h-3zM15 8h3v1h-3z"/></svg><div class="flag"></div></div>
+    <div class="slots" id="slots"></div>
+  </div>
+</div>
+
+<script>
+{
+const ROUNDS=5;
+const TIERS=[
+  [150,'F1 드라이버'],[180,'프로게이머'],[210,'국가대표 선수'],[240,'10대'],[270,'20대'],
+  [310,'30대'],[360,'40대'],[420,'50대'],[Infinity,'60대 이상']
+];
+const tierOf=ms=>TIERS.findIndex(t=>ms<=t[0]);
+const fmt=i=>{const lo=i===0?0:TIERS[i-1][0]+1,hi=TIERS[i][0];return i===0?'~'+hi:hi===Infinity?lo+'~':lo+'~'+hi};
+
+const $=id=>document.getElementById(id);
+const stage=$('stage'),lamps=[...document.querySelectorAll('.lamp')],big=$('big'),hint=$('hint');
+const result=$('result'),slotsEl=$('slots'),car=$('car'),rndEl=$('rnd'),bestEl=$('best');
+let state='idle',t0=0,timers=[],run=0,times=[],best=null;
+try{const b=+localStorage.getItem('react-best-avg');if(b>0)best=b}catch(e){}
+const showBest=()=>{bestEl.textContent=best?best+'ms':'-'};showBest();
+
+/* ---------- sound ---------- */
+let ac=null,muted=false;
+try{muted=localStorage.getItem('react-mute')==='1'}catch(e){}
+const sndBtn=$('snd');const sndLabel=()=>sndBtn.textContent=muted?'소리 끔':'소리 켬';sndLabel();
+sndBtn.addEventListener('click',()=>{muted=!muted;sndLabel();audio();try{localStorage.setItem('react-mute',muted?'1':'0')}catch(e){}});
+function audio(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume().catch(()=>{})}
+function tone(f,t,type,vol,at,slide){
+  if(!ac||muted)return;
+  const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+(at||0);
+  o.type=type;o.frequency.setValueAtTime(f,s);if(slide)o.frequency.exponentialRampToValueAtTime(slide,s+t);
+  g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(vol,s+.005);g.gain.exponentialRampToValueAtTime(.0001,s+t);
+  o.connect(g);g.connect(ac.destination);o.start(s);o.stop(s+t+.03);
+}
+const sfx={
+  lamp:i=>{tone(520+i*130,.13,'sine',.22,0,700+i*160);tone(1040+i*260,.06,'triangle',.06,.02)},
+  go:()=>{tone(880,.08,'square',.09);tone(1320,.18,'square',.09,.06)},
+  hit:()=>{tone(1175,.07,'square',.07);tone(1568,.12,'triangle',.08,.05)},
+  vroom:()=>{tone(90,.45,'sawtooth',.07,0,180)},
+  foul:()=>{tone(600,.12,'sine',.2,0,1200);tone(1200,.35,'sine',.16,.11,300)},
+  tick:()=>tone(1400,.03,'square',.04),
+  land:i=>{(i<=2?[784,988,1175,1568]:i<=5?[659,784,988]:[392,330]).forEach((f,k)=>tone(f,.16,i<=5?'square':'triangle',.08,k*.08))}
+};
+/* unlock audio + fullscreen on the first real tap (click/touchend count as user activation) */
+const fsBtn=$('fs'),de=document.documentElement;
+const fsOK=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
+const isFs=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+function goFs(){try{const p=(de.requestFullscreen||de.webkitRequestFullscreen).call(de);if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+let firstDone=false;
+function firstTouch(e){audio();if(firstDone)return;if(e&&e.target.closest&&e.target.closest('button'))return;firstDone=true;if(fsOK&&!isFs()&&matchMedia('(pointer:coarse)').matches)goFs()}
+document.addEventListener('click',firstTouch);document.addEventListener('touchend',firstTouch,{passive:true});
+if(fsOK){fsBtn.hidden=false;const l=()=>fsBtn.textContent=isFs()?'화면 복귀':'전체 화면';l();
+  fsBtn.addEventListener('click',()=>{if(isFs()){try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(e){}}else goFs()});
+  document.addEventListener('fullscreenchange',l);document.addEventListener('webkitfullscreenchange',l);}
+
+/* ---------- track ---------- */
+function drawTrack(foulAt){
+  slotsEl.innerHTML=Array.from({length:ROUNDS},(_,i)=>{
+    const v=times[i];const cls=v?'slot done':(i===times.length?(foulAt?'slot now foul':'slot now'):'slot');
+    return '<div class="'+cls+'">'+(v?v:(i===times.length&&foulAt?'FOUL':(i+1)))+'</div>';
+  }).join('');
+  car.style.left=(times.length/ROUNDS*100)+'%';
+  rndEl.textContent=Math.min(times.length+1,ROUNDS)+'/'+ROUNDS;
+}
+
+/* ---------- game ---------- */
+const later=(f,ms)=>timers.push(setTimeout(f,ms));
+function clear(){timers.forEach(clearTimeout);timers=[];lamps.forEach(l=>l.className='lamp');stage.classList.remove('go','foul');big.classList.remove('pop')}
+function startRound(){
+  clear();run++;const my=run;
+  state='lights';big.textContent='';hint.textContent='준비…';hint.classList.remove('blink');drawTrack();
+  let at=350;
+  lamps.forEach((l,i)=>{at+=(i?420+Math.random()*480:0);const w=at;later(()=>{if(my!==run)return;l.classList.add('on');sfx.lamp(i)},w)});
+  later(()=>{
+    if(my!==run)return;
+    lamps.forEach(l=>{l.classList.remove('on');l.classList.add('g')});
+    stage.classList.add('go');big.textContent='GO!';void big.offsetWidth;big.classList.add('pop');hint.textContent='';
+    sfx.go();state='go';t0=performance.now();
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{if(my===run&&state==='go')t0=performance.now()-8}));
+  },at+600+Math.random()*2800);
+}
+function foul(){
+  clear();run++;state='pause';stage.classList.add('foul');sfx.foul();
+  big.textContent='FOUL';hint.textContent='부정 출발! 이 라운드 다시';drawTrack(true);
+  later(startRound,1300);
+}
+function hit(){
+  const ms=Math.max(1,Math.round(performance.now()-t0));
+  clear();run++;state='pause';times.push(ms);sfx.hit();later(sfx.vroom,120);
+  big.textContent=ms+'ms';void big.offsetWidth;big.classList.add('pop');
+  hint.textContent=times.length<ROUNDS?'다음 라운드 준비':'결승선 통과!';
+  drawTrack();
+  later(times.length<ROUNDS?startRound:finish,1300);
+}
+function finish(){
+  state='final';const avg=Math.round(times.reduce((a,b)=>a+b,0)/times.length);
+  const fast=Math.min(...times);const ti=tierOf(avg);
+  let isNew=false;if(!best||avg<best){best=avg;isNew=true;try{localStorage.setItem('react-best-avg',avg)}catch(e){}}
+  stage.hidden=true;result.hidden=false;
+  result.innerHTML='<div class="rtag px">RACE RESULT</div><div class="avg"><span id="cnt">0</span><small>ms</small></div>'+
+    '<p class="sub">5번 평균 · 가장 빠른 기록 '+fast+'ms</p><div class="tier" id="tierName"></div><div id="nb"></div>'+
+    '<ul class="table" id="tbl">'+TIERS.map((t,i)=>'<li><b>'+t[1]+'</b><span>'+fmt(i)+'</span></li>').join('')+'</ul>'+
+    '<div class="btns"><button class="go" id="again">한 번 더</button><button class="ghost" id="copy">기록 복사</button></div>'+
+    '<p id="copied"></p><p class="fine">등급은 재미로 보는 기준이에요. 기기에 따라 기록이 조금씩 달라요.</p>';
+  const btns=result.querySelector('.btns');btns.style.pointerEvents='none';btns.style.opacity='.4';
+  // count up
+  const cnt=$('cnt'),c0=performance.now();
+  (function up(now){const p=Math.min(1,(now-c0)/700);cnt.textContent=Math.round(avg*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(up)})(c0);
+  // roulette over tiers, landing on ti
+  const lis=[...$('tbl').children];const steps=TIERS.length*2+ti;let k=0;
+  (function spin(){
+    lis.forEach(l=>l.classList.remove('hl'));
+    const i=k%TIERS.length;lis[i].classList.add('hl');sfx.tick();
+    if(k<steps){k++;later(spin,40+k*k*0.35)}
+    else{lis[i].classList.remove('hl');lis[i].classList.add('me');$('tierName').textContent=TIERS[ti][1]+'급';sfx.land(ti);
+      if(isNew)$('nb').innerHTML='<span class="badge">NEW BEST</span>';showBest();
+      btns.style.pointerEvents='';btns.style.opacity='';$('again').focus();}
+  })();
+  $('again').addEventListener('click',reset);
+  $('copy').addEventListener('click',()=>{
+    const t='반응속도 5번 평균 '+avg+'ms, '+TIERS[ti][1]+'급 나옴. 너는 몇 ms? @bro._.gamezz';
+    navigator.clipboard.writeText(t).then(()=>$('copied').textContent='복사됐어요! 친구한테 붙여넣기 하세요',()=>$('copied').textContent=t);
+  });
+}
+function reset(){
+  clear();run++;times=[];result.hidden=true;stage.hidden=false;state='idle';
+  big.textContent='';hint.textContent='화면을 탭해서 출발';hint.classList.add('blink');drawTrack();
+}
+function tap(){
+  if(state==='idle')startRound();
+  else if(state==='lights')foul();
+  else if(state==='go')hit();
+}
+document.addEventListener('pointerdown',e=>{
+  if(e.button>0||state==='final')return;
+  if(e.target.closest&&e.target.closest('button'))return;
+  tap();
+},{passive:true});
+document.addEventListener('keydown',e=>{
+  if(e.repeat||state==='final')return;if(e.target.closest&&e.target.closest('button'))return;
+  if(e.key===' '||e.key==='Enter'){e.preventDefault();tap()}
+});
+drawTrack();
+}
+</script>
+</body>
+</html>
