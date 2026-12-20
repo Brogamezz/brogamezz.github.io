@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>폭탄 해체</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@500;700;900&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#0a0a0d;--gold:#ffd23f;--red:#ff3048;--dim:#8a8a96}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;background:var(--bg);color:#fff;font-family:'Noto Sans KR',sans-serif;overflow:hidden;touch-action:manipulation}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #hud{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 16px);display:flex;justify-content:center;gap:10px;pointer-events:none;z-index:2}
+  .chip{font-family:'Press Start 2P',monospace;font-size:10px;color:#cfd0d8;background:#15151b;border:1px solid #2a2a33;border-radius:10px;padding:9px 12px}
+  .chip b{color:#fff;font-weight:400}
+  #rule{position:fixed;left:0;right:0;text-align:center;pointer-events:none;z-index:2;padding:0 18px}
+  #ruleSmall{font-weight:700;color:var(--dim);font-size:clamp(14px,4vw,17px);min-height:1.3em}
+  #ruleBig{font-family:'Black Han Sans',sans-serif;font-size:clamp(30px,9vw,46px);line-height:1.15;margin-top:6px;transition:transform .15s}
+  #ruleBig.pop{transform:scale(1.12)}
+  #memo{position:fixed;left:0;right:0;text-align:center;pointer-events:none;z-index:2;font-weight:900;color:#ff3048;font-size:clamp(15px,4.2vw,18px);opacity:0;transition:opacity .25s}
+  .icon{position:fixed;top:calc(env(safe-area-inset-top) + 12px);width:40px;height:40px;border-radius:12px;border:1px solid #2a2a33;background:#15151b;color:#cfd0d8;display:flex;align-items:center;justify-content:center;font-size:17px;cursor:pointer;z-index:5}
+  #mute{right:12px} #fs{left:12px}
+  #panel{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translate(-50%,150%);width:min(92vw,420px);background:#121218;border:1px solid #2a2a33;border-radius:22px;padding:22px 20px 18px;text-align:center;transition:transform .45s cubic-bezier(.2,.9,.25,1.15);z-index:6}
+  #panel.show{transform:translate(-50%,0)}
+  #pLabel{font-family:'Press Start 2P',monospace;font-size:11px;color:var(--red);letter-spacing:2px}
+  #pScore{font-family:'Press Start 2P',monospace;font-size:44px;margin:16px 0 6px}
+  #pUnit{font-weight:900;color:var(--dim);font-size:15px}
+  #pBest{margin-top:10px;font-family:'Press Start 2P',monospace;font-size:10px;color:var(--dim)}
+  #pNew{display:none;margin:12px auto 0;width:max-content;font-family:'Press Start 2P',monospace;font-size:10px;background:var(--gold);color:#111;padding:6px 10px;border-radius:8px}
+  .row{display:flex;gap:10px;margin-top:18px}
+  .btn{flex:1;height:52px;border-radius:14px;border:0;font-family:'Noto Sans KR',sans-serif;font-weight:900;font-size:17px;cursor:pointer}
+  #again{background:#fff;color:#111} #copy{background:#22222b;color:#fff}
+  .btn:disabled{opacity:.45}
+  #toast{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);background:#fff;color:#111;font-weight:900;padding:10px 16px;border-radius:12px;opacity:0;transition:opacity .25s;z-index:7;pointer-events:none}
+  #brand{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 8px);text-align:center;font-family:'Press Start 2P',monospace;font-size:8px;color:#34343e;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div class="chip">해체 <b id="score">0</b></div><div class="chip">BEST <b id="best">0</b></div></div>
+<div id="rule"><div id="ruleSmall"></div><div id="ruleBig"></div></div>
+<div id="memo">지시가 사라졌다! 기억해서 잘라</div>
+<button class="icon" id="fs" aria-label="전체화면">⛶</button>
+<button class="icon" id="mute" aria-label="소리">♪</button>
+<div id="panel">
+  <div id="pLabel">BOOM</div>
+  <div id="pScore">0</div>
+  <div id="pUnit">개 해체 성공</div>
+  <div id="pBest">BEST 0</div>
+  <div id="pNew">NEW BEST</div>
+  <div class="row"><button class="btn" id="again">한 번 더</button><button class="btn" id="copy">기록 복사</button></div>
+</div>
+<div id="toast">복사 완료</div>
+<div id="brand">BRO GAMEZ</div>
+<script>
+(() => {
+  const cv = document.getElementById('c'), ctx = cv.getContext('2d'), $ = id => document.getElementById(id);
+  const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } },
+                  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+  let best = +store.get('bomb-best', 0) || 0, muted = store.get('bomb-mute', '0') === '1';
+  $('best').textContent = best; $('mute').textContent = muted ? '✕' : '♪';
+
+  // ---------- audio ----------
+  let ac = null;
+  const audio = () => { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (ac && ac.state === 'suspended') ac.resume(); return ac; };
+  function tone(f, d, type = 'square', vol = .1, slide = 0, delay = 0) {
+    if (muted) return; const a = audio(); if (!a) return;
+    const t = a.currentTime + delay, o = a.createOscillator(), g = a.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f * slide), t + d);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(a.destination); o.start(t); o.stop(t + d + .02);
+  }
+  function noise(d, vol = .3, lp = 1200, delay = 0) {
+    if (muted) return; const a = audio(); if (!a) return;
+    const n = Math.floor(a.sampleRate * d), b = a.createBuffer(1, n, a.sampleRate), ch = b.getChannelData(0);
+    for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
+    const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); s.buffer = b; f.type = 'lowpass'; f.frequency.value = lp;
+    g.gain.value = vol; s.connect(f).connect(g).connect(a.destination); s.start(a.currentTime + delay);
+  }
+  const sBeep = hi => tone(hi ? 1760 : 1320, .06, 'square', .06);
+  const sSnip = () => { noise(.05, .25, 6000); tone(2400, .04, 'square', .05); };
+  const sDefuse = () => [784, 1047, 1319].forEach((f, i) => tone(f, .12, 'square', .07, 0, i * .07));
+  const sBoom = () => { noise(1.2, .9, 500); noise(.35, .5, 3000); tone(90, .9, 'sine', .5, .3); };
+  const sBest = () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, .14, 'square', .07, 0, .5 + i * .09));
+
+  // ---------- data ----------
+  const COLS = { 빨간: '#ff3048', 파란: '#2f7bff', 노란: '#ffd23f', 초록: '#2fd27a', 흰: '#ececf2', 보라: '#a35bff' };
+  const WORD = { 빨간: '빨강', 파란: '파랑', 노란: '노랑', 초록: '초록', 흰: '흰색', 보라: '보라' };
+  const NAMES = Object.keys(COLS);
+  const ORD = ['첫 번째', '두 번째', '세 번째', '네 번째', '다섯 번째'];
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  let W, H, dpr, score = 0, state = 'play', bomb = null, prev = null, slide = 1, parts = [], smoke = [], shakeT = 0, flash = 0, flashCol = '#fff', last = performance.now();
+  function resize() { dpr = Math.min(devicePixelRatio || 1, 2.5); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); layoutRule(); }
+  addEventListener('resize', resize);
+  const box = () => { const w = Math.min(W * .88, 420), h = Math.min(w * 1.12, H * .58); return { x: (W - w) / 2, y: H * .3 + Math.max(0, (H * .62 - h) / 2) * .4, w, h }; };
+  function layoutRule() { const b = box(); $('rule').style.top = Math.max(70, b.y - 118) + 'px'; $('memo').style.top = Math.max(110, b.y - 70) + 'px'; }
+
+  let lastKind = '';
+  const C = n => `<span style="color:${COLS[n]}">${n}</span>`;
+  function makeBomb(n) {
+    const lvl = n;
+    const count = Math.min(6, 3 + Math.floor(lvl / 3));
+    const pool = ['color', 'pos', 'blink'];
+    if (lvl >= 3) pool.push('bottom', 'above', 'below', 'not', 'math', 'last');
+    if (lvl >= 5) pool.push('stroop', 'unique', 'between');
+    if (lvl >= 8) pool.push('meaning', 'stroop', 'unique');
+    let kind = 'color';
+    if (lvl > 0) { do { kind = pool[Math.random() * pool.length | 0]; } while (kind === lastKind && pool.length > 1); }
+    lastKind = kind;
+    let wires = shuffle(NAMES.slice()).slice(0, count), target = Math.random() * count | 0, small = '', big = '', blink = -1;
+    const pick = (lo, hi) => lo + (Math.random() * (hi - lo + 1) | 0);
+    switch (kind) {
+      case 'color': small = lvl === 0 ? '전선을 눌러서 잘라' : ''; big = `${C(wires[target])} 선을 잘라`; break;
+      case 'pos': small = '위에서부터 세어'; big = `${ORD[target]} 선을 잘라`; break;
+      case 'bottom': small = '<b style="color:#ff3048">아래</b>에서부터 세어'; big = `${ORD[count - 1 - target]} 선을 잘라`; break;
+      case 'last': target = Math.random() < .5 ? 0 : count - 1; big = target ? '맨 아래 선을 잘라' : '맨 위 선을 잘라'; small = '한 번에'; break;
+      case 'math': { target = pick(0, Math.min(count, 5) - 1); const k = target + 1, a = pick(0, k - 1); small = '계산해서 위에서부터'; big = a ? `${a} + ${k - a} 번째 선` : `${k + 2} - 2 번째 선`; break; }
+      case 'above': target = pick(0, count - 2); small = '잘 봐'; big = `${C(wires[target + 1])} 선 <b style="color:#ffd23f">바로 위</b> 선`; break;
+      case 'below': target = pick(1, count - 1); small = '잘 봐'; big = `${C(wires[target - 1])} 선 <b style="color:#ffd23f">바로 아래</b> 선`; break;
+      case 'between': target = pick(1, count - 2); small = '두 선 사이에 있는'; big = `${C(wires[target - 1])} 와 ${C(wires[target + 1])} 사이`; break;
+      case 'blink': blink = target; small = '하나가 이상하다'; big = '<b style="color:#ffd23f">깜빡이는</b> 선을 잘라'; break;
+      case 'not': { const [a, b] = shuffle(NAMES.slice()).slice(0, 2); wires = shuffle([a, b]); target = wires.indexOf(b); small = '하나만 잘라'; big = `${C(a)} 선은 자르지 마`; break; }
+      case 'unique': {   // every colour appears twice except one
+        const m = Math.max(2, Math.min(3, Math.floor(count / 2))); const cs = shuffle(NAMES.slice()).slice(0, m + 1); const one = cs[0];
+        wires = shuffle([one, ...cs.slice(1).flatMap(c => [c, c])]); target = wires.indexOf(one); small = '짝이 없는'; big = '<b style="color:#ffd23f">혼자인 색</b> 선을 잘라'; break; }
+      case 'stroop': { const ink = wires[target]; const word = shuffle(wires.filter(x => x !== ink))[0];
+        small = '글자 말고 <b style="color:#fff">글자 색깔</b> 선을 잘라'; big = `<span style="color:${COLS[ink]}">${WORD[word]}</span>`; break; }
+      case 'meaning': { const word = wires[target]; const ink = shuffle(wires.filter(x => x !== word))[0];
+        small = '색깔 말고 <b style="color:#fff">글자 뜻</b> 선을 잘라'; big = `<span style="color:${COLS[ink]}">${WORD[word]}</span>`; break; }
+    }
+    const time = lvl === 0 ? Infinity : Math.max(1.25, 4.6 - lvl * .27) + (['math', 'between', 'unique', 'above', 'below'].includes(kind) ? .5 : 0);
+    return { kind, wires, target, small, big, time, left: time, cut: -1, cutX: 0, done: false, blink, hide: lvl >= 12, sag: wires.map(() => .6 + Math.random() * .5), beepAt: Math.ceil(time) };
+  }
+  let hideTimer = null;
+  function showRule(b) {
+    const r = $('rule'); r.style.transition = 'none'; r.style.opacity = 1; clearTimeout(hideTimer);
+    $('ruleSmall').innerHTML = b.small; $('ruleBig').innerHTML = b.big; const el = $('ruleBig'); el.classList.add('pop'); setTimeout(() => el.classList.remove('pop'), 140);
+    if (b.hide) hideTimer = setTimeout(() => { if (bomb === b && !b.done) { r.style.transition = 'opacity .25s'; r.style.opacity = 0; $('memo').style.opacity = 1; } }, 1100);
+    $('memo').style.opacity = 0;
+  }
+
+  function newGame() {
+    score = 0; $('score').textContent = 0; state = 'play'; parts = []; smoke = [];
+    bomb = makeBomb(0); prev = null; slide = 1; showRule(bomb); $('panel').classList.remove('show');
+  }
+
+  // geometry of wire i
+  function wireGeom(b, i, ox) {
+    const g = box(), x0 = g.x + ox + 34, x1 = g.x + ox + g.w - 34, top = g.y + g.h * .42, bot = g.y + g.h - 40;
+    const n = b.wires.length, y = top + (bot - top) * (n === 1 ? .5 : i / (n - 1));
+    const sag = (bot - top) / Math.max(2, n) * .55 * b.sag[i];
+    return { x0, x1, y, c1: [x0 + (x1 - x0) * .3, y + sag], c2: [x0 + (x1 - x0) * .7, y + sag * (i % 2 ? .6 : 1.2)] };
+  }
+  const bez = (g, t) => { const u = 1 - t; return [u * u * u * g.x0 + 3 * u * u * t * g.c1[0] + 3 * u * t * t * g.c2[0] + t * t * t * g.x1, u * u * u * g.y + 3 * u * u * t * g.c1[1] + 3 * u * t * t * g.c2[1] + t * t * t * g.y]; };
+
+  function tap(px, py) {
+    if (state !== 'play' || !bomb || bomb.done || slide < 1) return;
+    let hit = -1, bestD = 34, hx = 0;
+    bomb.wires.forEach((_, i) => { if (i === bomb.cut) return; const g = wireGeom(bomb, i, 0);
+      for (let t = .08; t <= .92; t += .02) { const [x, y] = bez(g, t), d = Math.hypot(x - px, y - py); if (d < bestD) { bestD = d; hit = i; hx = t; } } });
+    if (hit < 0) return;
+    bomb.cut = hit; bomb.cutX = hx; sSnip();
+    const [sx, sy] = bez(wireGeom(bomb, hit, 0), hx);
+    for (let k = 0; k < 18; k++) { const a = Math.random() * Math.PI * 2, v = 80 + Math.random() * 260; parts.push({ x: sx, y: sy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, life: .45, col: k % 3 ? '#ffd23f' : '#fff', s: 4 }); }
+    if (hit === bomb.target) {
+      bomb.done = true; score++; $('score').textContent = score; flash = .5; flashCol = '#2fd27a'; setTimeout(sDefuse, 90);
+      try { navigator.vibrate && navigator.vibrate(30); } catch (e) {}
+      setTimeout(() => { if (state !== 'play') return; prev = bomb; bomb = makeBomb(score); slide = 0; showRule(bomb); }, 520);
+    } else setTimeout(explode, 160);
+  }
+
+  function explode() {
+    if (state !== 'play') return; state = 'boom'; sBoom(); shakeT = .7; flash = 1; flashCol = '#fff';
+    try { navigator.vibrate && navigator.vibrate([120, 40, 200]); } catch (e) {}
+    const g = box(), cx = g.x + g.w / 2, cy = g.y + g.h / 2;
+    for (let k = 0; k < 90; k++) { const a = Math.random() * Math.PI * 2, v = 120 + Math.random() * 620;
+      parts.push({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: .6 + Math.random() * .7, col: ['#ff3048', '#ff8a3d', '#ffd23f', '#fff'][k % 4], s: 4 + Math.random() * 7 }); }
+    for (let k = 0; k < 16; k++) smoke.push({ x: cx + (Math.random() - .5) * 80, y: cy + (Math.random() - .5) * 80, r: 30 + Math.random() * 40, vr: 60 + Math.random() * 90, life: 1.6 + Math.random() * .8 });
+    const nb = score > best; if (nb) { best = score; store.set('bomb-best', best); $('best').textContent = best; }
+    $('pScore').textContent = score; $('pBest').textContent = 'BEST ' + best; $('pNew').style.display = nb && score > 0 ? 'block' : 'none';
+    $('again').disabled = $('copy').disabled = true;
+    setTimeout(() => { $('panel').classList.add('show'); if (nb && score > 0) sBest(); }, 900);
+    setTimeout(() => { $('again').disabled = $('copy').disabled = false; }, 1500);
+  }
+
+  document.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; audio(); maybeFs(); tap(e.clientX, e.clientY); });
+  $('again').addEventListener('click', e => { e.stopPropagation(); newGame(); });
+  $('copy').addEventListener('click', e => {
+    e.stopPropagation(); const txt = `폭탄 해체 ${score}개 성공 💣 | 너도 해봐 → @bro._.gamezz`;
+    const ok = () => { const t = $('toast'); t.style.opacity = 1; setTimeout(() => t.style.opacity = 0, 1100); };
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(ok).catch(() => { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); ok(); } catch (e) {} ta.remove(); });
+  });
+  $('mute').addEventListener('click', e => { e.stopPropagation(); muted = !muted; store.set('bomb-mute', muted ? '1' : '0'); $('mute').textContent = muted ? '✕' : '♪'; });
+  const fsEl = document.documentElement; let fsTried = false;
+  const goFs = () => { try { (fsEl.requestFullscreen || fsEl.webkitRequestFullscreen).call(fsEl); } catch (e) {} };
+  function maybeFs() { if (fsTried) return; fsTried = true; if (matchMedia('(pointer:coarse)').matches && !document.fullscreenElement) goFs(); }
+  $('fs').addEventListener('click', e => { e.stopPropagation(); document.fullscreenElement ? document.exitFullscreen() : goFs(); });
+
+  // ---------- drawing ----------
+  function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  function drawBomb(b, ox, now) {
+    const g = box(), x = g.x + ox, y = g.y;
+    // body
+    const grd = ctx.createLinearGradient(x, y, x, y + g.h); grd.addColorStop(0, '#2a2b33'); grd.addColorStop(1, '#17171d');
+    rr(x, y, g.w, g.h, 26); ctx.fillStyle = grd; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#3a3b46'; ctx.stroke();
+    // hazard stripe
+    ctx.save(); rr(x + 16, y + 16, g.w - 32, 14, 7); ctx.clip();
+    for (let k = -2; k < g.w / 18 + 2; k++) { ctx.fillStyle = k % 2 ? '#ffd23f' : '#1a1a1a'; ctx.beginPath(); ctx.moveTo(x + 16 + k * 18, y + 30); ctx.lineTo(x + 30 + k * 18, y + 16); ctx.lineTo(x + 48 + k * 18, y + 16); ctx.lineTo(x + 34 + k * 18, y + 30); ctx.fill(); }
+    ctx.restore();
+    // screws
+    [[x + 18, y + g.h - 18], [x + g.w - 18, y + g.h - 18], [x + 18, y + 44], [x + g.w - 18, y + 44]].forEach(([sx, sy]) => { ctx.fillStyle = '#4a4b56'; ctx.beginPath(); ctx.arc(sx, sy, 6, 0, 7); ctx.fill(); ctx.strokeStyle = '#26262e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx - 4, sy); ctx.lineTo(sx + 4, sy); ctx.stroke(); });
+    // LED timer
+    const lw = g.w * .62, lh = g.h * .2, lx = x + (g.w - lw) / 2, ly = y + g.h * .1;
+    rr(lx, ly, lw, lh, 12); ctx.fillStyle = '#060607'; ctx.fill(); ctx.strokeStyle = '#2c2d36'; ctx.stroke();
+    let txt, col;
+    if (b.done) { txt = 'SAFE'; col = '#2fd27a'; }
+    else if (b.time === Infinity) { txt = '--.--'; col = '#ff3048'; }
+    else { txt = Math.max(0, b.left).toFixed(2).padStart(5, '0'); col = b.left < 1 && (now % 200 < 100) ? '#ff8a9a' : '#ff3048'; }
+    ctx.font = `${Math.round(lh * .5)}px 'Press Start 2P', monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(255,48,72,.08)'; ctx.fillText('88.88', lx + lw / 2, ly + lh / 2 + 2);
+    ctx.shadowColor = col; ctx.shadowBlur = 18; ctx.fillStyle = col; ctx.fillText(txt, lx + lw / 2, ly + lh / 2 + 2); ctx.shadowBlur = 0;
+    // red lamp
+    const on = !b.done && (b.time === Infinity ? (now % 1000 < 500) : (now % Math.max(120, b.left * 220) < 80));
+    ctx.fillStyle = on ? '#ff3048' : '#3a1218'; if (on) { ctx.shadowColor = '#ff3048'; ctx.shadowBlur = 16; }
+    ctx.beginPath(); ctx.arc(lx + lw + 18, ly + 14, 7, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+    // terminals
+    b.wires.forEach((_, i) => { const w = wireGeom(b, i, ox); [w.x0, w.x1].forEach(tx => { rr(tx - 14, w.y - 9, 28, 18, 5); ctx.fillStyle = '#5a5b66'; ctx.fill(); }); });
+    // wires
+    b.wires.forEach((name, i) => {
+      const w = wireGeom(b, i, ox), c = COLS[name];
+      if (i === b.blink && i !== b.cut && !b.done) ctx.globalAlpha = (now % 360 < 180) ? 1 : .25;
+      const stroke = pts => { ctx.beginPath(); pts.forEach(([px, py], k) => k ? ctx.lineTo(px, py) : ctx.moveTo(px, py));
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 15; ctx.stroke();
+        ctx.strokeStyle = c; ctx.lineWidth = 11; ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 3; ctx.translate(0, -3); ctx.stroke(); ctx.translate(0, 3); };
+      const N = 40, pts = []; for (let k = 0; k <= N; k++) pts.push(bez(w, k / N));
+      if (i === b.cut) {
+        const ci = Math.round(b.cutX * N), droop = 26;
+        const L = pts.slice(0, ci - 1).map(([px, py], k, arr) => [px, py + droop * Math.pow(k / arr.length, 3)]);
+        const R = pts.slice(ci + 2).map(([px, py], k, arr) => [px, py + droop * Math.pow(1 - k / arr.length, 3)]);
+        stroke(L); stroke(R);
+        [[L[L.length - 1], 1], [R[0], 1]].forEach(([p]) => { if (!p) return; ctx.fillStyle = '#d9a36a'; ctx.beginPath(); ctx.arc(p[0], p[1], 4, 0, 7); ctx.fill(); });
+      } else stroke(pts);
+      ctx.globalAlpha = 1;
+    });
+  }
+
+  function frame(now) {
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    if (state === 'play' && bomb && !bomb.done && bomb.time !== Infinity && slide >= 1) {
+      bomb.left -= dt;
+      const s = Math.ceil(bomb.left * (bomb.left < 1 ? 4 : 1)); if (s < bomb.beepAt) { bomb.beepAt = s; sBeep(bomb.left < 1); }
+      if (bomb.left <= 0) { bomb.left = 0; explode(); }
+    }
+    slide = Math.min(1, slide + dt * 3.2);
+    parts = parts.filter(p => (p.life -= dt) > 0); parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; p.vx *= .985; });
+    smoke = smoke.filter(s => (s.life -= dt) > 0); smoke.forEach(s => { s.r += s.vr * dt; s.vr *= .97; s.y -= 20 * dt; });
+    flash = Math.max(0, flash - dt * 2.5); shakeT = Math.max(0, shakeT - dt);
+
+    ctx.save(); ctx.clearRect(0, 0, W, H);
+    const bg = ctx.createRadialGradient(W / 2, H * .55, 20, W / 2, H * .55, Math.max(W, H) * .8); bg.addColorStop(0, '#17171d'); bg.addColorStop(1, '#0a0a0d');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    if (shakeT > 0) { const k = shakeT * 34; ctx.translate((Math.random() - .5) * k, (Math.random() - .5) * k); }
+    const e = 1 - Math.pow(1 - slide, 3);
+    if (prev && slide < 1) drawBomb(prev, -e * (W + 40), now);
+    if (bomb && state !== 'boom') drawBomb(bomb, (1 - e) * (W + 40), now);
+    if (state === 'boom' && bomb) { ctx.globalAlpha = Math.max(0, 1 - (.7 - shakeT) * 3); drawBomb(bomb, 0, now); ctx.globalAlpha = 1; }
+    smoke.forEach(s => { ctx.fillStyle = `rgba(60,60,68,${Math.min(.5, s.life * .3)})`; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill(); });
+    parts.forEach(p => { ctx.globalAlpha = Math.min(1, p.life * 2); ctx.fillStyle = p.col; ctx.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s); }); ctx.globalAlpha = 1;
+    if (state === 'boom') { const k = Math.max(0, .7 - shakeT); ctx.globalAlpha = Math.min(1, k * 4) * (shakeT > 0 ? 1 : 1);
+      ctx.font = `${Math.round(Math.min(W, 420) * .2)}px 'Press Start 2P', monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ff3048'; ctx.shadowColor = '#ff3048'; ctx.shadowBlur = 30; ctx.fillText('BOOM', W / 2, box().y + box().h * .35); ctx.shadowBlur = 0; ctx.globalAlpha = 1; }
+    if (flash > 0) { ctx.fillStyle = flashCol; ctx.globalAlpha = flash * (flashCol === '#fff' ? .85 : .16); ctx.fillRect(-60, -60, W + 120, H + 120); ctx.globalAlpha = 1; }
+    ctx.restore();
+    requestAnimationFrame(frame);
+  }
+  resize(); newGame(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
