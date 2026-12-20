@@ -68,16 +68,20 @@
 </main>
 <script>
   // 새 게임을 추가할 땐 이 목록에 한 줄만 넣으면 돼요 (최신이 위로)
+  // open: 이 시간이 지나야 메인에 나타남 (한국 시간). open이 없으면 바로 보임
   const GAMES = [
+    { day: 5, name: '운석 피하기', desc: '왼쪽 오른쪽으로 피해 · 이상한 일이 생김', href: 'day5/', open: '2026-12-22T21:00:00+09:00' },
+    { day: 4, name: '폭탄 해체', desc: '지시대로 맞는 선을 잘라 · 갈수록 헷갈림', href: 'day4/' },
     { day: 3, name: '스톱 챌린지', desc: '빨간 칸에서 멈춰라 · 레벨 5까지', href: 'stop/' },
     { day: 2, name: '반응속도 챌린지', desc: '초록불에 터치 · 5판 평균', href: 'reaction/' },
     { day: 1, name: '야바위 챌린지', desc: '동전이 든 컵을 찾아라', href: 'yabawi/' },
   ];
-  const today = Math.max(...GAMES.map(g => g.day));
+  const LIVE = GAMES.filter(g => !g.open || new Date(g.open) <= new Date());
+  const today = Math.max(...LIVE.map(g => g.day));
   document.getElementById('day').textContent = `DAY ${today}/30`;
   document.getElementById('bar').innerHTML = Array.from({ length: 30 }, (_, i) => `<i class="${i < today ? 'on' : ''}"></i>`).join('');
   const list = document.getElementById('list');
-  [{ day: today + 1, name: '???', desc: '내일 공개', soon: true }, ...GAMES].forEach(g => {
+  [{ day: today + 1, name: '???', desc: '내일 공개', soon: true }, ...LIVE].forEach(g => {
     const a = document.createElement('a');
     a.className = 'game' + (g.soon ? ' soon' : ''); if (g.href) a.href = g.href;
     a.innerHTML = `<div class="num">DAY<b>${g.day}</b></div><div class="info"><div class="name"></div><div class="desc"></div></div><div class="play">${g.soon ? 'SOON' : 'PLAY'}</div>`;
