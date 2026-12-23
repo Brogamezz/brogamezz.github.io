@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>탑 쌓기 | BRO GAMEZ</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;background:#0d1020;color:#fff;font-family:Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow:hidden;touch-action:none}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block}
+.ui{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:9vh 28px 7vh;transition:opacity .35s}
+.hide{opacity:0;pointer-events:none}
+.start{justify-content:space-between;background:linear-gradient(rgba(10,12,26,.55),rgba(10,12,26,0) 30%,rgba(10,12,26,0) 62%,rgba(10,12,26,.7))}
+.eyebrow{font-size:11px;letter-spacing:.42em;font-weight:600;color:rgba(255,255,255,.55)}
+.title{font-size:58px;font-weight:800;letter-spacing:-.04em;line-height:1;margin-top:14px}
+.rule{margin-top:14px;font-size:15px;font-weight:500;color:rgba(255,255,255,.7);line-height:1.7}
+.rule b{color:#fff;font-weight:700}
+.secret{margin-top:6px;font-size:12px;letter-spacing:.18em;font-weight:600;color:#e8c46a}
+.cta{font-size:13px;letter-spacing:.32em;font-weight:600;color:rgba(255,255,255,.85);animation:breathe 2.2s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.35}}
+.best{font-size:12px;letter-spacing:.24em;font-weight:600;color:rgba(255,255,255,.45);margin-bottom:14px}
+.over{justify-content:center;gap:8px;background:rgba(10,12,26,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.over .label{font-size:12px;letter-spacing:.4em;font-weight:600;color:rgba(255,255,255,.55)}
+.over .big{font-size:96px;font-weight:800;letter-spacing:-.05em;line-height:1}
+.over .unit{font-size:14px;color:rgba(255,255,255,.6);font-weight:500}
+.btns{display:flex;gap:10px;margin-top:26px}
+.btn{border:1px solid rgba(255,255,255,.85);background:#fff;color:#0d1020;border-radius:999px;padding:14px 26px;font:700 15px Pretendard,system-ui,sans-serif;cursor:pointer}
+.btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.35)}
+.mark{position:fixed;bottom:12px;width:100%;text-align:center;color:rgba(255,255,255,.22);font-size:10px;letter-spacing:.5em;font-weight:700}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c"></canvas></div>
+<div id="start" class="ui start">
+  <div>
+    <div class="eyebrow">BRO GAMEZ — DAY 07</div>
+    <div class="title">탑 쌓기</div>
+    <div class="rule"><b>탭</b>해서 블록을 떨어뜨리고<br>삐져나간 만큼 잘려 나가요</div>
+    <div class="secret">PERFECT 5연속의 비밀</div>
+  </div>
+  <div>
+    <div class="best" id="bestS"></div>
+    <div class="cta">TAP TO START</div>
+  </div>
+</div>
+<div id="over" class="ui over hide">
+  <div class="label">GAME OVER</div>
+  <div class="big" id="score">0</div>
+  <div class="unit">층</div>
+  <div class="best" id="bestO" style="margin-top:10px"></div>
+  <div class="btns"><button class="btn" id="again">다시 하기</button><button class="btn ghost" id="copy">기록 복사</button></div>
+</div>
+<div class="mark">BRO GAMEZ</div>
+<script>
+const cv=document.getElementById('c'),cx=cv.getContext('2d');let W,H,DPR;
+function fit(){DPR=Math.min(devicePixelRatio||1,2);H=innerHeight;W=Math.min(innerWidth,H*0.62);cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0)}
+fit();addEventListener('resize',fit);
+const $=id=>document.getElementById(id);const FONT='Pretendard,system-ui,sans-serif';
+let best=0;try{best=+localStorage.getItem('bro_stack_best')||0}catch(e){}
+function showBest(){const t=best?`BEST ${best}`:'';$('bestS').textContent=t;$('bestO').textContent=t}showBest();
+let AC=null;function snd(f,d,type='sine',v=.08,slide=0){if(state==='demo')return;try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f+slide),t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d)}catch(e){}}
+
+const BH=()=>H*0.04, DEP=()=>W*0.13;   // block height, isometric depth
+let state='demo',demoWait=0,stack,mover,debris,camY,camT,combo,pops,flash,shake,goldShown,dead,ripple;
+const BASEH=205;
+function hueOf(i){return BASEH+i*3.2}
+function faces(i,g){if(g)return['hsl(44,80%,74%)','hsl(42,68%,58%)','hsl(40,60%,44%)'];const h=hueOf(i);return[`hsl(${h},62%,72%)`,`hsl(${h},52%,56%)`,`hsl(${h},48%,42%)`]}
+let mas={x:0,y:0,mode:'stand',t:0,fx:0,fy:0,off:0};
+const MS=()=>W*.065, standY=i=>yOf(i)-DEP()*.16-MS()*.45;
+function camFor(){return state==='demo'?(stack.length-1)*BH()-H*.26:Math.max(0,(stack.length-7)*BH())}
+function reset(st){const w=W*.56,x0=(W-w)/2-DEP()*.25;stack=[{x:x0,w}];state=st;if(st==='demo')for(let k=0;k<5;k++)stack.push({x:x0,w});
+  debris=[];pops=[];combo=0;flash=0;shake=0;goldShown=0;dead=null;ripple=null;camY=camT=camFor();
+  const b=stack[stack.length-1];mas.x=b.x+b.w/2+DEP()*.25;mas.y=standY(stack.length-1);spawn();startHop()}
+function startHop(){const i=stack.length-1,b=stack[i],m=MS()*.4,sx=DEP()*.25;
+  mas.fx=Math.min(Math.max(mas.x,b.x+m+sx),b.x+b.w-m+sx);mas.fy=standY(i);mas.x=mas.fx;mas.y=mas.fy;
+  mas.mode='hop';mas.t=-.12;mas.off=mover.dir>0?mover.w*.68:mover.w*.32}
+function rideXY(){return[mover.x+mas.off+DEP()*.25,standY(stack.length)]}
+function begin(){$('start').classList.add('hide');$('over').classList.add('hide');reset('play');snd(660,.12);}
+function spawn(){const top=stack[stack.length-1],n=stack.length;const fromLeft=n%2===0;const sp=W*(0.5+Math.min(n,40)*0.026);mover={x:fromLeft?-top.w*.5:W-top.w*.5,w:top.w,dir:fromLeft?1:-1,sp}}
+$('again').onclick=e=>{e.stopPropagation();begin()};
+$('copy').onclick=e=>{e.stopPropagation();const txt=`탑 쌓기 ${stack.length-1}층 | 너도 해봐 → @bro._.gamezz`;(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>{$('copy').textContent='복사됨'},()=>{$('copy').textContent=txt});setTimeout(()=>$('copy').textContent='기록 복사',1800)};
+function yOf(i){return H*0.84-i*BH()}
+function drop(){
+  if(state!=='play'&&state!=='demo')return;const top=stack[stack.length-1],m=mover;
+  const l=Math.max(m.x,top.x),r=Math.min(m.x+m.w,top.x+top.w),ov=r-l,n=stack.length;
+  if(ov<=0){debris.push({x:m.x,y:yOf(n),w:m.w,vy:0,vx:m.dir*60,rot:0,vr:m.dir*1.6,i:n});dead={t:0,x:mas.x,y:mas.y,dir:m.dir};mover=null;if(state==='demo'){reset('demo');return}gameOver();return}
+  const perfect=Math.abs(m.x-top.x)<W*0.012;
+  if(perfect){combo++;const w=Math.min(W*.56,top.w+(combo>=3?W*0.02:0));const x=top.x-(w-top.w)/2;stack.push({x,w,g:combo>=5});
+    if(state==='play'){pops.length=0;pops.push({t:0,txt:combo>=2?`PERFECT ×${combo}`:'PERFECT',y:yOf(n)})}ripple={t:0,i:n};
+    snd(523*Math.pow(2,Math.min(combo,12)/12),.18,'sine',.09);snd(1046*Math.pow(2,Math.min(combo,12)/12),.12,'triangle',.03);
+    if(combo===5&&state==='play'){goldShown=2.4;[784,988,1318].forEach((f,k)=>setTimeout(()=>snd(f,.25,'sine',.07),k*110))}}
+  else{combo=0;stack.push({x:l,w:ov});
+    if(m.x<top.x)debris.push({x:m.x,y:yOf(n),w:top.x-m.x,vy:0,vx:-70,rot:0,vr:-2,i:n});
+    else debris.push({x:top.x+top.w,y:yOf(n),w:(m.x+m.w)-(top.x+top.w),vy:0,vx:70,rot:0,vr:2,i:n});
+    snd(220+n*6,.1,'triangle',.08)}
+  shake=perfect?0:1.2;camT=camFor();spawn();startHop();
+}
+function gameOver(){state='over';shake=10;snd(140,.6,'sawtooth',.08,-90);const s=stack.length-1;if(s>best){best=s;try{localStorage.setItem('bro_stack_best',best)}catch(e){}}showBest();
+  setTimeout(()=>{$('score').textContent=s;$('over').classList.remove('hide')},1100)}
+addEventListener('pointerdown',e=>{if(state==='demo'){begin();return}if(e.target.closest('.btn'))return;if(state==='play')drop()});
+addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){if(state==='play')drop();else if(state==='demo'||!$('over').classList.contains('hide'))begin()}});
+function update(dt){
+  if(state==='demo'&&mover){const top=stack[stack.length-1];demoWait-=dt;const want=top.x+(stack.length%4===3?top.w*0.16*mover.dir:0);
+    if(demoWait<=0&&Math.abs(mover.x-want)<mover.sp*dt*1.2){drop();demoWait=.25;if(stack.length>16)setTimeout(()=>{if(state==='demo')reset('demo')},900)}}
+  if((state==='play'||state==='demo')&&mover){mover.x+=mover.dir*mover.sp*dt;if(mover.x>W-mover.w*0.2&&mover.dir>0)mover.dir=-1;if(mover.x<-mover.w*0.8&&mover.dir<0)mover.dir=1}
+  camY+=(camT-camY)*Math.min(1,dt*5);
+  if(mover&&!dead){const[tx,ty]=rideXY();if(mas.mode==='hop'){mas.t+=dt;const k=Math.max(0,Math.min(1,mas.t/.3)),e=k*k*(3-2*k);
+      mas.x=mas.fx+(tx-mas.fx)*e;mas.y=mas.fy+(ty-mas.fy)*e-Math.sin(Math.PI*k)*BH()*1.6;if(k>=1)mas.mode='ride'}else{mas.x=tx;mas.y=ty}}
+  for(const d of debris){d.vy+=1500*dt;d.y+=d.vy*dt;d.x+=d.vx*dt;d.rot+=d.vr*dt}debris=debris.filter(d=>d.y-camY<H+300);
+  for(const p of pops)p.t+=dt;pops=pops.filter(p=>p.t<1);if(ripple){ripple.t+=dt;if(ripple.t>.5)ripple=null}
+  flash=Math.max(0,flash-dt);shake*=Math.pow(.02,dt);if(goldShown>0)goldShown-=dt;if(dead)dead.t+=dt;
+}
+// isometric box: front face x..x+w, top face skewed back-right, right side face
+function box(x,y,w,i,a=1,g=false){const h=BH(),dx=DEP()*.5,dy=DEP()*.32,[top,front,side]=faces(i,g);cx.globalAlpha=a;
+  cx.fillStyle=front;cx.fillRect(x,y,w,h);
+  cx.fillStyle=top;cx.beginPath();cx.moveTo(x,y);cx.lineTo(x+dx,y-dy);cx.lineTo(x+w+dx,y-dy);cx.lineTo(x+w,y);cx.closePath();cx.fill();
+  cx.fillStyle=side;cx.beginPath();cx.moveTo(x+w,y);cx.lineTo(x+w+dx,y-dy);cx.lineTo(x+w+dx,y-dy+h);cx.lineTo(x+w,y+h);cx.closePath();cx.fill();
+  cx.globalAlpha=1}
+function mascot(x,y,s,mood){cx.fillStyle='#fff';cx.beginPath();cx.moveTo(x,y-s*.45);cx.lineTo(x+s/2,y+s*.45);cx.lineTo(x-s/2,y+s*.45);cx.closePath();cx.fill();
+  const ey=y+s*.16,ex=s*.11,er=Math.max(1.2,s*.045),blink=(performance.now()/1000%3.7)<.12;cx.fillStyle='#0d1020';cx.strokeStyle='#0d1020';cx.lineWidth=Math.max(1,s*.04);cx.lineCap='round';
+  for(const sx of[-1,1]){const xx=x+sx*ex;if(blink||mood==='dead'){cx.beginPath();cx.moveTo(xx-er,ey);cx.lineTo(xx+er,ey);cx.stroke()}else{cx.beginPath();cx.arc(xx,ey,er,0,7);cx.fill()}}
+  if(mood==='happy'){cx.beginPath();cx.arc(x,ey+s*.1,s*.07,Math.PI*.15,Math.PI*.85);cx.stroke()}if(mood==='dead'){cx.beginPath();cx.arc(x,ey+s*.2,s*.07,Math.PI*1.15,Math.PI*1.85);cx.stroke()}}
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const STARS=Array.from({length:90},()=>({x:rnd(),y:rnd(),s:rnd()<.15?2:1,f:.5+rnd()*1.5,p:rnd()*6}));
+const CLOUDS=Array.from({length:4},(_,k)=>({o:k/4+rnd()*.1,x:rnd(),v:.006+rnd()*.01,w:.28+rnd()*.2}));
+const DUST=Array.from({length:22},()=>({x:rnd(),y:rnd(),v:.4+rnd(),p:rnd()*6,s:1+rnd()*1.2}));
+const CITY=[];{let x=-.02;while(x<1.02){const w=.05+rnd()*.07,h=.06+rnd()*.15,win=[];for(let r=0;r<Math.floor(h*60);r++)for(let c=0;c<Math.floor(w*45);c++)if(rnd()<.22)win.push([c,r]);CITY.push({x,w,h,win});x+=w+rnd()*.012}}
+function scenery(n){const T=performance.now()/1000,hk=Math.min(1,(n-1)/30);
+  for(const st of STARS){const sp=H*1.3,y=((st.y*sp+camY*.1)%sp+sp)%sp-H*.15;const a=(.08+.5*hk)*(.65+.35*Math.sin(T*st.f+st.p));cx.fillStyle=`rgba(255,255,255,${a.toFixed(3)})`;cx.fillRect(st.x*W,y,st.s,st.s)}
+  for(const c of CLOUDS){const sp=H*1.8,y=((c.o*sp+camY*.45)%sp+sp)%sp-H*.3,x=((c.x+T*c.v)%1.4)*W*1.4-W*.3,w=W*c.w;cx.fillStyle='rgba(255,255,255,.045)';
+    for(const[dx,dy,r]of[[0,0,.32],[.28,-.12,.26],[.55,0,.3],[.26,.06,.34]]){cx.beginPath();cx.ellipse(x+dx*w,y+dy*w,r*w,r*w*.55,0,0,7);cx.fill()}}
+  const gb=yOf(0)+BH(),cy0=gb+camY*.55;
+  for(const b of CITY){const top=cy0-b.h*H;if(top>H)continue;cx.fillStyle='rgba(150,170,255,.05)';cx.fillRect(b.x*W,top,b.w*W,H-top+2);
+    cx.fillStyle='rgba(255,214,150,.13)';for(const[c,r]of b.win)cx.fillRect(b.x*W+4+c*W*.022,top+5+r*H*.016,W*.009,H*.007)}
+  for(const d of DUST){const y=((d.y-T*d.v*.012)%1+1)%1*H,x=d.x*W+Math.sin(T*.4+d.p)*8;cx.fillStyle=`rgba(255,255,255,${(.06+.06*Math.sin(T+d.p)).toFixed(3)})`;cx.beginPath();cx.arc(x,y,d.s,0,7);cx.fill()}}
+function ruler(n){cx.textAlign='left';cx.font=`600 10px ${FONT}`;
+  for(let i=1;i<=n;i++){const y=yOf(i)+BH()/2+camY;if(y<-10||y>H+10)continue;const big=i%5===0;
+    cx.fillStyle=`rgba(255,255,255,${big?.35:.14})`;cx.fillRect(10,y,big?12:6,1);if(big)cx.fillText(i,26,y+3.5)}}
+function draw(){
+  const n=stack.length,h=hueOf(n);
+  const g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,`hsl(${h+28},38%,22%)`);g.addColorStop(1,`hsl(${h-10},42%,9%)`);cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  const v=cx.createRadialGradient(W/2,H*.45,H*.2,W/2,H*.45,H*.75);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.45)');cx.fillStyle=v;cx.fillRect(0,0,W,H);
+  scenery(n);
+  cx.save();if(shake>.3)cx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);cx.translate(0,camY);
+  {const gy=yOf(0)+BH();cx.fillStyle='rgba(6,8,20,.85)';cx.fillRect(-20,gy,W+40,H*2);cx.fillStyle='rgba(255,255,255,.08)';cx.fillRect(-20,gy,W+40,1)}
+  stack.forEach((b,i)=>box(b.x,yOf(i),b.w,i,1,b.g));
+  if(ripple){const b=stack[ripple.i],k=ripple.t/.5,pad=W*.03*k;cx.strokeStyle=`rgba(255,255,255,${.7*(1-k)})`;cx.lineWidth=2;cx.strokeRect(b.x-pad,yOf(ripple.i)-pad*.6,b.w+pad*2,BH()+pad*1.2)}
+  for(const d of debris){cx.save();cx.translate(d.x+d.w/2,d.y+BH()/2);cx.rotate(d.rot);box(-d.w/2,-BH()/2,d.w,d.i,.95);cx.restore()}
+  if(mover&&(state==='play'||state==='demo'))box(mover.x,yOf(n),mover.w,n);
+  for(const p of pops){const k=p.t;cx.globalAlpha=Math.max(0,1-k);cx.fillStyle='#fff';cx.font=`700 ${Math.round(W*.045)}px ${FONT}`;cx.textAlign='center';cx.fillText(p.txt,W/2,p.y-BH()*3.2-k*40);cx.globalAlpha=1}
+  cx.restore();
+  if(state==='demo')return;
+  ruler(n);
+  cx.textAlign='center';cx.fillStyle='#fff';cx.font=`800 ${Math.round(W*.16)}px ${FONT}`;cx.fillText(n-1,W/2,H*.15);mascot(W/2,H*.2,W*.06,(dead||state==='over')?'dead':(combo>=2?'happy':'ok'));
+  if(goldShown>0){const a=Math.min(1,goldShown/.3,(2.4-goldShown)/.2);cx.globalAlpha=a;cx.fillStyle='#e8c46a';cx.font=`700 ${Math.round(W*.04)}px ${FONT}`;cx.fillText('G O L D E N   S T R E A K',W/2,H*.26);cx.fillStyle='rgba(255,255,255,.8)';cx.font=`500 ${Math.round(W*.034)}px ${FONT}`;cx.fillText('PERFECT가 이어지는 동안 황금 블록',W/2,H*.295);cx.globalAlpha=1}
+}
+let last=performance.now();function loop(t){const dt=Math.min(.033,(t-last)/1000);last=t;update(dt);draw();requestAnimationFrame(loop)}reset('demo');requestAnimationFrame(loop);
+</script>
+</body>
+</html>
