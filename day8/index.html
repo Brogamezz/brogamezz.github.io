@@ -69,7 +69,7 @@ const TYPES=[
  {k:'cone',name:'솔방울',h0:.07,ar:.75},{k:'mitten',name:'장갑',h0:.12,ar:.8},{k:'candy',name:'사탕',h0:.2,ar:.45},
  {k:'gift',name:'선물상자',h0:.32,ar:1.1},{k:'sled',name:'썰매',h0:.45,ar:2.2},{k:'snowman',name:'눈사람',h0:.9,ar:.62},
  {k:'post',name:'울타리 기둥',h0:.5,ar:.28},{k:'tree',name:'트리',h0:2.4,ar:.62},{k:'lamp',name:'가로등',h0:4,ar:.22},{k:'cabin',name:'오두막',h0:5,ar:1.35},
- {k:'bigtree',name:'광장 트리',h0:7.5,ar:.6},{k:'tower',name:'시계탑',h0:12,ar:.45},{k:'building',name:'빌딩',h0:30,ar:.38}];
+ {k:'bigtree',name:'광장 트리',h0:7.5,ar:.6},{k:'tower',name:'시계탑',h0:12,ar:.45},{k:'building',name:'빌딩',h0:30,ar:.38},{k:'rocket',name:'로켓',h0:70,ar:.24},{k:'mountain',name:'산',h0:160,ar:1.8}];
 TYPES.sort((a,b)=>a.h0-b.h0);
 function drawObj(k,s){ // base at (0,0), up is -y, s = height in px
   const c=cx;c.save();c.lineJoin='round';c.lineCap='round';
@@ -86,6 +86,11 @@ function drawObj(k,s){ // base at (0,0), up is -y, s = height in px
   else if(k==='lamp'){const w=s*.06;c.fillStyle='#3b4a7a';c.fillRect(-w/2,-s*.9,w,s*.9);c.fillRect(-w*1.6,-s*.04,w*3.2,s*.04);c.fillStyle='#3b4a7a';c.beginPath();c.moveTo(-s*.09,-s*.9);c.lineTo(s*.09,-s*.9);c.lineTo(s*.06,-s);c.lineTo(-s*.06,-s);c.fill();
     c.fillStyle='rgba(255,209,102,.25)';c.beginPath();c.arc(0,-s*.94,s*.16,0,7);c.fill();c.fillStyle='#ffd166';c.beginPath();c.arc(0,-s*.93,s*.045,0,7);c.fill()}
   else if(k==='bigtree'){drawObj('tree',s);c.strokeStyle='#ffd166';c.lineWidth=Math.max(1,s*.012);c.setLineDash([s*.02,s*.03]);for(let i=0;i<3;i++){c.beginPath();c.moveTo(-s*(.26-i*.06),-s*(.2+i*.26));c.quadraticCurveTo(0,-s*(.12+i*.26),s*(.26-i*.06),-s*(.26+i*.26));c.stroke()}c.setLineDash([])}
+  else if(k==='rocket'){const w=s*.24;c.fillStyle='#e9eefc';c.beginPath();c.moveTo(0,-s);c.quadraticCurveTo(w*.7,-s*.75,w/2,-s*.25);c.lineTo(-w/2,-s*.25);c.quadraticCurveTo(-w*.7,-s*.75,0,-s);c.fill();
+    c.fillStyle='#ff4d5e';c.beginPath();c.moveTo(-w/2,-s*.4);c.lineTo(-w,-s*.08);c.lineTo(-w/2,-s*.2);c.fill();c.beginPath();c.moveTo(w/2,-s*.4);c.lineTo(w,-s*.08);c.lineTo(w/2,-s*.2);c.fill();
+    c.fillStyle='#5a67a0';c.beginPath();c.arc(0,-s*.68,w*.18,0,7);c.fill();c.fillStyle='#ffd166';c.beginPath();c.moveTo(-w*.3,-s*.25);c.lineTo(w*.3,-s*.25);c.lineTo(0,-s*.02);c.fill()}
+  else if(k==='mountain'){const w=s*1.8;c.fillStyle='#6f7fbf';c.beginPath();c.moveTo(-w/2,0);c.lineTo(-w*.08,-s);c.lineTo(w*.12,-s*.7);c.lineTo(w*.22,-s*.82);c.lineTo(w/2,0);c.fill();
+    c.fillStyle='#f4f8ff';c.beginPath();c.moveTo(-w*.2,-s*.62);c.lineTo(-w*.08,-s);c.lineTo(w*.04,-s*.7);c.lineTo(-w*.04,-s*.66);c.lineTo(-w*.1,-s*.72);c.fill()}
   else if(k==='building'){const w=s*.38;c.fillStyle='#5a67a0';c.fillRect(-w/2,-s,w,s);c.fillStyle='#f4f8ff';c.fillRect(-w/2-s*.01,-s-s*.02,w+s*.02,s*.03);
     for(let r=0;r<12;r++)for(let q=0;q<3;q++){c.fillStyle=((r*7+q*3)%5<3)?'#ffd166':'#3b4a7a';c.fillRect(-w/2+w*(.12+q*.29),-s*(.94-r*.075),w*.18,s*.04)}}
   c.restore()}
@@ -94,17 +99,22 @@ function drawObj(k,s){ // base at (0,0), up is -y, s = height in px
 let state='demo',ball,objs,stuck,parts,popups,banner,shake,dead,camR,tGame,known,lastJump,demoT;
 const SLOPE=.14;
 function reset(st){state=st;ball={x:0,y:0,vy:0,R:.15,rot:0,ground:true};objs=[];stuck=[];parts=[];popups=[];banner=null;shake=0;dead=null;camR=ball.R;tGame=0;
-  lastDangerX=-1e9;known=new Set(TYPES.filter(t=>t.h0<=ball.R*1.2).map(t=>t.k));nextSpawn=ball.x+1.2;for(let i=0;i<8;i++)spawn();}
+  lastDangerX=-1e9;beatsSince=0;known=new Set(TYPES.filter(t=>t.h0<=ball.R*1.2).map(t=>t.k));nextSpawn=ball.x+1.2;for(let i=0;i<8;i++)spawn();}
 let nextSpawn=0;
 function pickType(h,tall){let bestT=null,bd=1e9;for(const t of TYPES){if(tall&&t.ar>.65)continue;if(tall&&t.h0<ball.R*1.25)continue;const d=Math.abs(Math.log(t.h0/h));if(d<bd){bd=d;bestT=t}}return bestT||TYPES.filter(t=>!tall||t.ar<=.65).slice(-1)[0]}
 let lastDangerX=-1e9;
-const speedK=()=>4+Math.min(4.5,tGame*.05);   // starts gentle, gets fast later
-function spawn(){const R=ball.R,danger=tGame>4&&Math.random()<Math.min(.42,.1+tGame*.005)&&objs.length>2;
-  if(!danger&&Math.random()<.25){ // a little trail of small things
-    const h=R*(.25+Math.random()*.25),t=pickType(h);for(let i=0;i<4;i++){objs.push(mk(t,h,nextSpawn+i*h*t.ar*1.6))}nextSpawn+=4*h*t.ar*1.6+R*2.2;return}
-  const h=danger?R*(1.35+Math.min(.25,tGame*.004)+Math.random()*.3):R*(.3+Math.random()*.8);
-  if(danger){const gap=R*speedK()*1.25+R*3.2;if(nextSpawn-lastDangerX<gap)nextSpawn=lastDangerX+gap;lastDangerX=nextSpawn}const t=pickType(h,danger);const o=mk(t,h,nextSpawn);if(danger&&o.h>R*1.9){const k=R*1.9/o.h;o.h*=k;o.w*=k}if(danger&&o.h<R*1.35){const k=h/o.h;o.h*=k;o.w*=k}objs.push(o);nextSpawn+=h*t.ar+R*(danger?3.4:2)+Math.random()*R*2.4}
-function mk(t,h,x){const sc=Math.max(.6,Math.min(1.4,h/t.h0));const hh=t.h0*sc;return{t,x,h:hh,w:hh*t.ar*(t.k==='sled'?1:1)}}
+const speedK=()=>4+Math.min(3.5,tGame*.045);   // starts gentle, gets fast later
+let beatsSince=0;
+function spawn(){ // irregular on purpose, with two guard rails: never an unjumpable pair, never a long dull stretch
+  const R=ball.R,v=speedK(),minRoad=(v*1.05+2.8)*R,maxRoad=v*R*4.5,since=nextSpawn-lastDangerX;
+  const danger=tGame>3&&since>=minRoad&&(Math.random()<Math.min(.55,.25+tGame*.006)||since>maxRoad);
+  if(danger){const h=R*(1.35+Math.min(.25,tGame*.004)+Math.random()*.3);const t=pickType(h,true);const o=mk(t,h,nextSpawn,true);
+    if(o.h>R*1.9){const k=R*1.9/o.h;o.h*=k;o.w*=k}if(o.h<R*1.35){const k=h/o.h;o.h*=k;o.w*=k}o.x=nextSpawn+o.w/2;objs.push(o);
+    lastDangerX=o.x+o.w/2;nextSpawn=lastDangerX+R*(.8+Math.random()*1.8);return}
+  if(Math.random()<.28){const h=R*(.25+Math.random()*.2),t=pickType(h);const step=Math.max(h*t.ar*1.5,R*.45);for(let i=0;i<3;i++)objs.push(mk(t,h,nextSpawn+i*step));
+    nextSpawn+=3*step+R*(.5+Math.pow(Math.random(),1.6)*3.2);return}
+  const h=R*(.3+Math.random()*.8),t=pickType(h);const o=mk(t,h,nextSpawn);o.x=nextSpawn+o.w/2;objs.push(o);nextSpawn+=o.w+R*(.5+Math.pow(Math.random(),1.6)*3.4)}
+function mk(t,h,x,danger=false){const sc=Math.max(.6,Math.min(1.4,h/t.h0));const hh=t.h0*sc;return{t,x,h:hh,w:hh*t.ar,danger}}
 function begin(){$('start').classList.add('hide');$('over').classList.add('hide');reset('play');tone(523,.12);tone(784,.15,'sine',.06,0,.08)}
 function jump(){if(!ball.ground)return;const R=ball.R,g=26*R;ball.vy=Math.sqrt(2*g*3.4*R);ball.ground=false;tone(330,.18,'triangle',.06,260)}
 addEventListener('pointerdown',e=>{if(e.target.closest('.btn'))return;if(state==='demo'){begin();return}if(state==='play')jump()});
@@ -112,9 +122,9 @@ addEventListener('keydown',e=>{if(e.key===' '||e.key==='ArrowUp'||e.key==='Enter
 $('again').onclick=e=>{e.stopPropagation();begin()};
 $('copy').onclick=e=>{e.stopPropagation();const txt=`눈사람 굴리기 지름 ${fmt(dead?dead.R:ball.R)} ☃️ | 너도 해봐 → @bro._.gamezz`;(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>{$('copy').textContent='복사됨'},()=>{$('copy').textContent=txt});setTimeout(()=>$('copy').textContent='기록 복사',1800)};
 
-function absorb(o){const R=ball.R;ball.R=Math.sqrt(R*R+.3*o.h*o.h);
+function absorb(o){const R=ball.R;ball.R=Math.sqrt(R*R+.3/(1+tGame/45)*o.h*o.h);
   const a=ball.rot-.45+(Math.random()-.5)*.5; // stuck where the ball touched it (front), then it rolls away with the ball
-  stuck.push({t:o.t,a,h:o.h});if(stuck.length>70)stuck.shift();
+  stuck.push({t:o.t,a,h:o.h});if(stuck.length>120)stuck.shift();
   popups.push({x:o.x,y:o.h,t:0});if(popups.length>4)popups.shift();
   const p=Math.min(14,stuck.length%15);tone(440*Math.pow(2,[0,2,4,7,9,12,14][p%7]/12),.09,'sine',.07);
   for(const t of TYPES)if(!known.has(t.k)&&ball.R*1.2>=t.h0){known.add(t.k);if(state==='play'){banner={txt:`이제 ${t.name}도 붙일 수 있어!`,t:0};[659,784,1047].forEach((f,i)=>tone(f,.22,'sine',.06,0,i*.09))}}}
@@ -132,10 +142,10 @@ function update(dt){
     if(!ball.ground){const g=26*R;ball.vy-=g*dt;ball.y+=ball.vy*dt;if(ball.y<=0){ball.y=0;ball.vy=0;ball.ground=true;noise(.08,.05)}}
     while(nextSpawn<ball.x+(W*1.5)/(H*.072/camR))spawn();
     // demo: jump over the big ones
-    if(state==='demo'){for(const o of objs){if(o.h>ball.R*1.2&&o.x-ball.x<ball.R*2.2&&o.x>ball.x)jump()}if(ball.R>3)reset('demo')}
+    if(state==='demo'){for(const o of objs){if(o.danger&&o.x>ball.x&&o.x-ball.x<ball.R*speedK()*0.51)jump()}if(ball.R>3)reset('demo')}
     for(let i=objs.length-1;i>=0;i--){const o=objs[i];const cxB=ball.x,cyB=ball.R+ball.y;
       const nx=Math.max(o.x-o.w/2,Math.min(cxB,o.x+o.w/2)),ny=Math.max(0,Math.min(cyB,o.h));
-      if((nx-cxB)**2+(ny-cyB)**2<ball.R*ball.R*.96){if(o.h<=ball.R*1.2){absorb(o);objs.splice(i,1)}else{if(state==='demo'){reset('demo');return}crash(o);break}}
+      if((nx-cxB)**2+(ny-cyB)**2<ball.R*ball.R*.96){if(!o.danger){absorb(o);objs.splice(i,1)}else{if(state==='demo'){reset('demo');return}crash(o);break}}
       else if(o.x<ball.x-ball.R*8)objs.splice(i,1)}
   }
   camR+=(ball.R-camR)*Math.min(1,dt*2.2);
@@ -172,10 +182,10 @@ function draw(){
   // snow texture dots on the ground
   cx.fillStyle='rgba(170,190,235,.5)';for(let i=0;i<40;i++){const wx=Math.floor((ball.x-W/ppm)/(R*.8))*(R*.8)+i*R*.8,yy=((Math.sin(wx*13.7/R)+1)/2)*H*.08+H*.02;cx.fillRect(sx(wx),yy,2,2)}
   // objects
-  for(const o of objs){const x=sx(o.x);if(x<-W||x>W*1.6)continue;const big=o.h>R*1.2;cx.save();cx.translate(x,0);
+  for(const o of objs){const x=sx(o.x);if(x<-W||x>W*1.6)continue;const big=o.danger;cx.save();cx.translate(x,0);
     cx.fillStyle='rgba(30,45,110,.22)';cx.beginPath();cx.ellipse(0,0,Math.max(6,o.w*ppm*.6),Math.max(2,o.h*ppm*.08),0,0,7);cx.fill();
     cx.shadowColor=big?'rgba(255,60,80,.95)':'rgba(20,30,80,.55)';cx.shadowBlur=big?16:5;drawObj(o.t.k,o.h*ppm);cx.shadowBlur=0;
-    if(big&&state!=='over'){const y0=-o.h*ppm-16,pul=1+.12*Math.sin(performance.now()/120);cx.translate(0,y0-14);cx.scale(pul,pul);cx.fillStyle='#ff4d5e';cx.beginPath();cx.arc(0,0,13,0,7);cx.fill();cx.fillStyle='#fff';cx.font=`900 17px ${FONT}`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText('!',0,1)}cx.restore()}
+    if(big&&state!=='over'&&o.x+o.w/2>ball.x-R*.9){const y0=-o.h*ppm-16,pul=1+.12*Math.sin(performance.now()/120);cx.translate(0,y0-14);cx.scale(pul,pul);cx.fillStyle='#ff4d5e';cx.beginPath();cx.arc(0,0,13,0,7);cx.fill();cx.fillStyle='#fff';cx.font=`900 17px ${FONT}`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText('!',0,1)}cx.restore()}
   // ball
   if(!dead){const bx=sx(ball.x),by=sy(R+ball.y),rp=R*ppm;
     cx.fillStyle='rgba(40,60,120,.18)';cx.beginPath();cx.ellipse(bx,0,rp*.9,rp*.18,0,0,7);cx.fill();
