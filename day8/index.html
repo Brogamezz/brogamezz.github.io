@@ -113,20 +113,20 @@ $('again').onclick=e=>{e.stopPropagation();begin()};
 $('copy').onclick=e=>{e.stopPropagation();const txt=`눈사람 굴리기 지름 ${fmt(dead?dead.R:ball.R)} ☃️ | 너도 해봐 → @bro._.gamezz`;(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>{$('copy').textContent='복사됨'},()=>{$('copy').textContent=txt});setTimeout(()=>$('copy').textContent='기록 복사',1800)};
 
 function absorb(o){const R=ball.R;ball.R=Math.sqrt(R*R+.3*o.h*o.h);
-  const a=-ball.rot+(Math.random()-.5)*.6; // stuck where the ball touched it (front), then it rolls away with the ball
+  const a=ball.rot-.45+(Math.random()-.5)*.5; // stuck where the ball touched it (front), then it rolls away with the ball
   stuck.push({t:o.t,a,h:o.h});if(stuck.length>70)stuck.shift();
   popups.push({x:o.x,y:o.h,t:0});if(popups.length>4)popups.shift();
   const p=Math.min(14,stuck.length%15);tone(440*Math.pow(2,[0,2,4,7,9,12,14][p%7]/12),.09,'sine',.07);
   for(const t of TYPES)if(!known.has(t.k)&&ball.R*1.2>=t.h0){known.add(t.k);if(state==='play'){banner={txt:`이제 ${t.name}도 붙일 수 있어!`,t:0};[659,784,1047].forEach((f,i)=>tone(f,.22,'sine',.06,0,i*.09))}}}
 function crash(o){dead={t:0,R:ball.R,o};state='over';shake=12;noise(.5,.18);tone(160,.5,'sawtooth',.06,-100);
   for(let i=0;i<60;i++){const a=Math.random()*Math.PI*2,v=(2+Math.random()*7)*ball.R;parts.push({x:ball.x+Math.cos(a)*ball.R*.8,y:ball.R+ball.y+Math.sin(a)*ball.R*.8,vx:Math.cos(a)*v+ball.R*3,vy:Math.sin(a)*v+ball.R*4,r:ball.R*(.05+Math.random()*.12),life:1.4})}
-  for(const s of stuck){const a=s.a+ball.rot;s.fx=ball.x+Math.cos(a)*ball.R;s.fy=ball.R+ball.y-Math.sin(a)*ball.R;s.vx=(Math.cos(a)*5+3)*ball.R;s.vy=(-Math.sin(a)*5+5)*ball.R;s.spin=(Math.random()-.5)*8;s.ang=0}
+  for(const s of stuck){const a=ball.rot-s.a;s.fx=ball.x+Math.cos(a)*ball.R;s.fy=ball.R+ball.y-Math.sin(a)*ball.R;s.vx=(Math.cos(a)*5+3)*ball.R;s.vy=(-Math.sin(a)*5+5)*ball.R;s.spin=(Math.random()-.5)*8;s.ang=0}
   const R=ball.R;if(R>best){best=R;try{localStorage.setItem('bro_snow_best',best)}catch(e){}}showBest();
   setTimeout(()=>{$('score').textContent=fmt(R);$('over').classList.remove('hide')},1200)}
 
 function update(dt){
   if(state==='play'||state==='demo'){
-    tGame+=dt;const R=ball.R,v=R*speedK();ball.x+=v*dt;ball.rot-=v*dt/R;
+    tGame+=dt;const R=ball.R,v=R*speedK();ball.x+=v*dt;ball.rot+=v*dt/R;
     // passive growth from rolling in fresh snow
     ball.R*=1+dt*.005;
     if(!ball.ground){const g=26*R;ball.vy-=g*dt;ball.y+=ball.vy*dt;if(ball.y<=0){ball.y=0;ball.vy=0;ball.ground=true;noise(.08,.05)}}
