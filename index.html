@@ -81,7 +81,7 @@
     { day: 2, name: '반응속도 챌린지', desc: '초록불에 터치 · 5판 평균', href: 'reaction/' },
     { day: 1, name: '야바위 챌린지', desc: '동전이 든 컵을 찾아라', href: 'yabawi/' },
   ];
-  const LIVE = GAMES.filter(g => !g.open || new Date(g.open) <= new Date());
+  const LIVE = GAMES.filter(g => !g.open || new Date(g.open) <= new Date()).sort((a, b) => b.day - a.day);
   const today = Math.max(...LIVE.map(g => g.day));
   document.getElementById('day').textContent = `DAY ${today}/30`;
   document.getElementById('bar').innerHTML = Array.from({ length: 30 }, (_, i) => `<i class="${i < today ? 'on' : ''}"></i>`).join('');
