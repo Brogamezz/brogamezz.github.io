@@ -34,12 +34,15 @@
   a.game:hover{border-color:#5a5a66}
   .num{flex:none;width:64px;text-align:center;font-family:'Press Start 2P',monospace;font-size:10px;color:var(--dim);line-height:1.9}
   .num b{display:block;font-size:20px;color:#fff;font-weight:400}
-  .info{flex:1;min-width:0}
+  .info{flex:1;min-width:0;word-break:keep-all}
   .name{font-weight:900;font-size:20px}
   .desc{margin-top:4px;color:var(--dim);font-size:14px;font-weight:500}
   .play{flex:none;font-family:'Press Start 2P',monospace;font-size:10px;background:#fff;color:#000;padding:10px 12px;border-radius:10px}
   .soon{opacity:.4;pointer-events:none}
   .soon .play{background:#2a2a32;color:#8a8a96}
+  a.more{display:flex;justify-content:space-between;align-items:center;margin-top:-4px;padding:14px 18px;border-radius:14px;border:1px solid var(--line);color:#fff;text-decoration:none;font-weight:700;font-size:15px}
+  a.more:active{transform:scale(.98)}
+  a.more span{color:var(--dim);font-weight:500;font-size:13px}
   footer{margin-top:40px;text-align:center}
   footer a{display:inline-block;color:#fff;text-decoration:none;font-weight:700;border:1px solid var(--line);border-radius:999px;padding:12px 20px}
   .small{margin-top:16px;font-family:'Press Start 2P',monospace;font-size:8px;color:#3a3a44}
@@ -73,7 +76,8 @@
     { day: 8, name: '눈사람 굴리기', desc: '작은 건 굴려서 붙이고 · 큰 건 점프', href: 'day8/', open: '2026-12-25T12:00:00+09:00' },
     { day: 9, name: '구슬 레이스', desc: '1등할 색을 찍고 · 탭해서 내 공을 톡', href: 'day9/', open: '2026-12-26T12:00:00+09:00' },
     { day: 12, name: '복도에서 뛰지 맙시다', desc: '뒤에서 쫓아와 · 좌우로 피하고 문은 연타', href: 'day12/', open: '2026-12-29T12:00:00+09:00' },
-    { day: 11, name: '첫 번째 구독자', desc: '구독자 0명부터 유튜버로 1년 살아보기', href: 'day11/', open: '2026-12-28T12:00:00+09:00' },
+    { day: 11, name: '첫 번째 구독자', desc: '구독자 0명부터 유튜버로 1년 살아보기', href: 'day11/', open: '2026-12-28T12:00:00+09:00',
+      more: { name: '결말 보기', note: '스포 있음', href: 'day11/endings/', open: '2026-12-29T12:00:00+09:00' } },
     { day: 10, name: '30초 안에 탈출', desc: '탭하면 고리가 반대로 · 구멍으로 빠져나가기', href: 'day10/', open: '2026-12-27T12:00:00+09:00' },
     { day: 7, name: '탑 쌓기', desc: '타이밍 맞춰 블록을 쌓아 · 딱 맞추면 PERFECT', href: 'day7/', open: '2026-12-24T12:00:00+09:00' },
     { day: 6, name: '반대로 해', desc: '화살표 반대 방향을 눌러 · 갈수록 규칙이 바뀜', href: 'day6/', open: '2026-12-23T12:00:00+09:00' },
@@ -94,6 +98,13 @@
     a.innerHTML = `<div class="num">DAY<b>${g.day}</b></div><div class="info"><div class="name"></div><div class="desc"></div></div><div class="play">${g.soon ? 'SOON' : 'PLAY'}</div>`;
     a.querySelector('.name').textContent = g.name; a.querySelector('.desc').textContent = g.desc;
     list.appendChild(a);
+    const m = g.more;
+    if (m && new Date(m.open) <= new Date()) {
+      const b = document.createElement('a');
+      b.className = 'more'; b.href = m.href;
+      b.innerHTML = '<b></b><span></span>'; b.querySelector('b').textContent = m.name; b.querySelector('span').textContent = m.note;
+      list.appendChild(b);
+    }
   });
 </script>
 </body>
